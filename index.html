@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مشروع إنقاذ NOVA: مهمة الإنقاذ الذكية</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/canvas-confetti/1.9.2/confetti.browser.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+
+<style>
+  :root{
+    --bg-deep:#0B0F19;
+    --bg-panel:#111726;
+    --cyan:#00F0FF;
+    --amber:#FFB800;
+    --purple:#7000FF;
+    --green:#19FFB0;
+    --red:#FF3B5C;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    background:var(--bg-deep);
+    font-family:'Tajawal','Cairo',sans-serif;
+    color:#EAF6FF;
+    overflow-x:hidden;
+  }
+  .font-display{font-family:'Cairo',sans-serif;}
+
+  /* Starfield background */
+  #starfield{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+    background:
+      radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,.6) 0, transparent 50%),
+      radial-gradient(1px 1px at 70% 60%, rgba(255,255,255,.4) 0, transparent 50%),
+      radial-gradient(2px 2px at 40% 80%, rgba(0,240,255,.5) 0, transparent 50%),
+      radial-gradient(1px 1px at 85% 15%, rgba(255,255,255,.5) 0, transparent 50%),
+      radial-gradient(1px 1px at 55% 45%, rgba(255,184,0,.4) 0, transparent 50%),
+      radial-gradient(1px 1px at 10% 65%, rgba(255,255,255,.5) 0, transparent 50%),
+      radial-gradient(1px 1px at 90% 85%, rgba(112,0,255,.5) 0, transparent 50%);
+    background-size: 400px 400px;
+    animation: drift 60s linear infinite;
+  }
+  @keyframes drift{ from{background-position:0 0;} to{background-position:-400px 400px;} }
+
+  .grid-floor{
+    position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.15;
+    background-image:
+      linear-gradient(rgba(0,240,255,.5) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,240,255,.5) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at center, black 0%, transparent 75%);
+  }
+
+  .glass-panel{
+    background: linear-gradient(145deg, rgba(20,27,45,.85), rgba(11,15,25,.9));
+    border: 1px solid rgba(0,240,255,.25);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 0 0 1px rgba(0,240,255,.05) inset, 0 20px 60px -20px rgba(0,0,0,.8);
+  }
+  .glow-border{ box-shadow: 0 0 18px -2px rgba(0,240,255,.55), 0 0 2px rgba(0,240,255,.9) inset; }
+  .glow-border-amber{ box-shadow: 0 0 18px -2px rgba(255,184,0,.55), 0 0 2px rgba(255,184,0,.9) inset; }
+  .glow-border-purple{ box-shadow: 0 0 18px -2px rgba(112,0,255,.55), 0 0 2px rgba(112,0,255,.9) inset; }
+  .glow-border-green{ box-shadow: 0 0 18px -2px rgba(25,255,176,.55), 0 0 2px rgba(25,255,176,.9) inset; }
+  .glow-border-red{ box-shadow: 0 0 18px -2px rgba(255,59,92,.55), 0 0 2px rgba(255,59,92,.9) inset; }
+
+  .text-glow-cyan{ text-shadow: 0 0 12px rgba(0,240,255,.8); }
+  .text-glow-amber{ text-shadow: 0 0 12px rgba(255,184,0,.8); }
+
+  .scanline::after{
+    content:''; position:absolute; inset:0; pointer-events:none;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.02) 0px, rgba(255,255,255,.02) 1px, transparent 1px, transparent 3px);
+  }
+
+  /* Health bar */
+  .health-bar-track{ background: rgba(255,255,255,.06); border:1px solid rgba(0,240,255,.3); }
+  .health-bar-fill{
+    background: linear-gradient(90deg, var(--red), var(--amber) 50%, var(--green));
+    transition: width 1s cubic-bezier(.2,.9,.3,1);
+    box-shadow: 0 0 14px rgba(25,255,176,.6);
+  }
+
+  /* Sector card */
+  .sector-card{
+    position:relative; overflow:hidden; cursor:pointer;
+    transition: transform .25s ease, box-shadow .25s ease;
+  }
+  .sector-card:hover{ transform: translateY(-4px) scale(1.015); }
+  .sector-card.locked{ cursor:not-allowed; filter:grayscale(.6) brightness(.55); }
+  .sector-card.done::before{
+    content:'✓'; position:absolute; top:8px; left:8px; width:26px;height:26px;
+    background:var(--green); color:#04140f; border-radius:999px; display:flex; align-items:center; justify-content:center;
+    font-weight:900; font-size:14px; box-shadow:0 0 10px rgba(25,255,176,.8); z-index:5;
+  }
+  .padlock-overlay{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background: rgba(5,7,14,.55); backdrop-filter: blur(1px);
+  }
+
+  /* Typewriter caret */
+  .caret::after{ content:'▍'; animation: blink 1s steps(1) infinite; color:var(--cyan); }
+  @keyframes blink{ 50%{opacity:0;} }
+
+  /* NOVA avatar */
+  .nova-avatar{
+    width:78px; height:78px; border-radius:22px;
+    background: radial-gradient(circle at 35% 30%, #1c2740, #0a0e18 70%);
+    border:2px solid var(--cyan);
+    box-shadow: 0 0 22px rgba(0,240,255,.55), 0 0 60px rgba(112,0,255,.25);
+    display:flex; align-items:center; justify-content:center; position:relative;
+    animation: floaty 3.4s ease-in-out infinite;
+  }
+  @keyframes floaty{ 0%,100%{transform:translateY(0);} 50%{transform:translateY(-8px);} }
+  .nova-eye{ width:12px; height:12px; border-radius:999px; background:var(--cyan); box-shadow:0 0 10px var(--cyan); animation: eyepulse 1.6s ease-in-out infinite; }
+  @keyframes eyepulse{ 0%,100%{opacity:1; transform:scale(1);} 50%{opacity:.55; transform:scale(.85);} }
+
+  /* Glitch effect for wrong password */
+  .glitch{ animation: glitchAnim .4s steps(2,end) 3; }
+  @keyframes glitchAnim{
+    0%{ transform: translate(0,0); filter:hue-rotate(0deg); }
+    20%{ transform: translate(-3px,2px); filter:hue-rotate(40deg); }
+    40%{ transform: translate(3px,-2px); filter:hue-rotate(-40deg); }
+    60%{ transform: translate(-2px,-2px); }
+    80%{ transform: translate(2px,2px); }
+    100%{ transform: translate(0,0); filter:hue-rotate(0deg); }
+  }
+
+  .shake{ animation: shakeAnim .5s; }
+  @keyframes shakeAnim{
+    10%,90%{transform:translate3d(-1px,0,0);}
+    20%,80%{transform:translate3d(2px,0,0);}
+    30%,50%,70%{transform:translate3d(-4px,0,0);}
+    40%,60%{transform:translate3d(4px,0,0);}
+  }
+
+  .flash-green{ animation: flashGreen 1s ease; }
+  @keyframes flashGreen{
+    0%{ box-shadow: 0 0 0 0 rgba(25,255,176,0); }
+    30%{ box-shadow: 0 0 60px 10px rgba(25,255,176,.8); }
+    100%{ box-shadow: 0 0 0 0 rgba(25,255,176,0); }
+  }
+
+  .modal-overlay{ background: rgba(4,6,12,.82); backdrop-filter: blur(6px); }
+
+  ::-webkit-scrollbar{ width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb{ background: rgba(0,240,255,.35); border-radius:8px; }
+  ::-webkit-scrollbar-track{ background: transparent; }
+
+  .robot-slot{
+    display:flex; align-items:center; justify-content:center;
+    border:1.5px dashed rgba(0,240,255,.35); border-radius:14px;
+    transition: all .35s ease;
+  }
+  .robot-slot.filled{
+    border-style:solid; border-color:var(--green);
+    background: radial-gradient(circle, rgba(25,255,176,.12), transparent 70%);
+    animation: partIn .6s cubic-bezier(.2,.9,.3,1.2);
+  }
+  @keyframes partIn{ 0%{transform:scale(.3) rotate(-20deg); opacity:0;} 100%{transform:scale(1) rotate(0); opacity:1;} }
+
+  .drop-zone{ transition: all .2s ease; }
+  .drop-zone.drag-over{ border-color: var(--amber) !important; background: rgba(255,184,0,.1); }
+  .drag-chip{ cursor:grab; }
+  .drag-chip:active{ cursor:grabbing; }
+
+  .btn-primary{
+    background: linear-gradient(135deg, var(--cyan), #0091a8);
+    color:#04141a; font-weight:800;
+    box-shadow: 0 0 22px rgba(0,240,255,.45);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn-primary:hover{ transform: translateY(-2px); box-shadow: 0 0 32px rgba(0,240,255,.7); }
+  .btn-primary:disabled{ opacity:.4; filter:grayscale(.5); cursor:not-allowed; transform:none; box-shadow:none; }
+
+  .btn-ghost{
+    background: rgba(255,255,255,.04); border:1px solid rgba(0,240,255,.3);
+    transition: all .2s ease;
+  }
+  .btn-ghost:hover{ background: rgba(0,240,255,.1); }
+
+  .tab-btn.active{ color:var(--cyan); border-color:var(--cyan); text-shadow:0 0 10px rgba(0,240,255,.7); }
+
+  .keypad-key{
+    transition: all .12s ease; user-select:none;
+  }
+  .keypad-key:active{ transform: scale(.92); background: rgba(0,240,255,.25); }
+
+  .avatar-choice{ transition: all .2s ease; border:2px solid transparent; }
+  .avatar-choice.selected{ border-color:var(--cyan); box-shadow:0 0 18px rgba(0,240,255,.6); transform:scale(1.08); }
+
+  .hidden{ display:none !important; }
+
+  @media (max-width: 640px){
+    .nova-avatar{ width:60px; height:60px; }
+  }
+
+  /* ===== Child-friendly polish additions ===== */
+  @keyframes bounceIn{
+    0%{ transform:scale(.4) translateY(40px); opacity:0; }
+    60%{ transform:scale(1.06) translateY(-6px); opacity:1; }
+    80%{ transform:scale(.97) translateY(2px); }
+    100%{ transform:scale(1) translateY(0); }
+  }
+  .bounce-in{ animation: bounceIn .55s cubic-bezier(.2,.9,.3,1.3); }
+
+  @keyframes wiggle{
+    0%,100%{ transform:rotate(0deg); }
+    25%{ transform:rotate(-6deg); }
+    75%{ transform:rotate(6deg); }
+  }
+  .wiggle-hover:hover{ animation: wiggle .5s ease; }
+
+  @keyframes sparklePop{
+    0%{ transform:scale(0) rotate(0deg); opacity:0; }
+    50%{ transform:scale(1.2) rotate(180deg); opacity:1; }
+    100%{ transform:scale(1) rotate(360deg); opacity:.9; }
+  }
+  .sparkle{ position:absolute; pointer-events:none; animation: sparklePop 1.8s ease-in-out infinite; }
+
+  .sector-card{ border-radius: 26px !important; }
+  .sector-card:hover{ transform: translateY(-6px) scale(1.035) rotate(-.5deg); }
+
+  /* Big NOVA hero inside popups */
+  .nova-avatar-xl{
+    width:110px; height:110px; border-radius:28px;
+    background: radial-gradient(circle at 35% 30%, #223251, #0a0e18 70%);
+    border:3px solid var(--cyan);
+    box-shadow: 0 0 30px rgba(0,240,255,.65), 0 0 90px rgba(112,0,255,.3);
+    display:flex; align-items:center; justify-content:center; position:relative;
+    animation: floaty 3.2s ease-in-out infinite;
+  }
+  .nova-eye-xl{ width:16px; height:16px; border-radius:999px; background:var(--cyan); box-shadow:0 0 14px var(--cyan); animation: eyepulse 1.6s ease-in-out infinite; }
+
+  .role-chip{
+    border-radius:18px; padding:10px 14px; display:flex; align-items:center; gap:10px;
+    border:1.5px solid rgba(255,255,255,.12);
+  }
+
+  .rainbow-text{
+    background: linear-gradient(90deg, var(--cyan), var(--green), var(--amber), var(--purple), var(--cyan));
+    background-size: 300% auto;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: rainbowShift 6s linear infinite;
+  }
+  @keyframes rainbowShift{ to{ background-position: 300% center; } }
+
+  .sound-toggle{
+    width:38px; height:38px; border-radius:999px; display:flex; align-items:center; justify-content:center;
+    border:1px solid rgba(0,240,255,.3); background:rgba(255,255,255,.04); transition:all .2s ease;
+  }
+  .sound-toggle:hover{ background: rgba(0,240,255,.12); }
+
+  .big-btn{ font-size:1.05rem; padding:1rem 1.5rem; border-radius:20px; }
+</style>
+</head>
+<body class="min-h-screen relative">
+
+<div id="starfield"></div>
+<div class="grid-floor"></div>
+
+<!-- ============ REGISTRATION MODAL ============ -->
+<div id="registerModal" class="fixed inset-0 z-50 flex items-center justify-center modal-overlay p-4">
+  <div class="glass-panel glow-border rounded-3xl w-full max-w-lg p-6 sm:p-8 relative overflow-hidden scanline">
+    <div class="absolute -top-16 -left-16 w-56 h-56 bg-cyan-500/20 blur-3xl rounded-full pointer-events-none"></div>
+    <div class="text-center mb-6 relative">
+      <div class="text-5xl mb-2">🛰️</div>
+      <h1 class="font-display font-black text-2xl sm:text-3xl text-glow-cyan">مشروع إنقاذ NOVA</h1>
+      <p class="text-sm text-cyan-200/70 mt-2">سجّل بيانات فريقك للانضمام إلى فريق مهندسي الذكاء الاصطناعي الناشئين</p>
+    </div>
+
+    <div class="space-y-4 relative">
+      <div>
+        <label class="block text-xs mb-1 text-cyan-300 font-bold">👤 اسم المهندس</label>
+        <input id="engineerName" type="text" placeholder="اكتب اسمك هنا..."
+          class="w-full bg-black/40 border border-cyan-500/30 rounded-xl px-4 py-3 outline-none focus:border-cyan-400 focus:glow-border transition text-white placeholder:text-white/30">
+      </div>
+      <div>
+        <label class="block text-xs mb-1 text-cyan-300 font-bold">🚀 اسم الفريق</label>
+        <input id="teamName" type="text" placeholder="مثال: فريق الصقور الفضائية"
+          class="w-full bg-black/40 border border-cyan-500/30 rounded-xl px-4 py-3 outline-none focus:border-cyan-400 focus:glow-border transition text-white placeholder:text-white/30">
+      </div>
+      <div>
+        <label class="block text-xs mb-2 text-cyan-300 font-bold">🎭 اختر رمزك التعبيري</label>
+        <div class="grid grid-cols-4 gap-3" id="avatarPicker">
+          <button data-avatar="🤖" class="avatar-choice rounded-2xl bg-black/40 py-4 text-3xl">🤖</button>
+          <button data-avatar="🚀" class="avatar-choice rounded-2xl bg-black/40 py-4 text-3xl">🚀</button>
+          <button data-avatar="🧠" class="avatar-choice rounded-2xl bg-black/40 py-4 text-3xl">🧠</button>
+          <button data-avatar="🔧" class="avatar-choice rounded-2xl bg-black/40 py-4 text-3xl">🔧</button>
+        </div>
+      </div>
+      <p id="regError" class="text-red-400 text-xs hidden">⚠️ الرجاء تعبئة جميع الحقول واختيار رمز تعبيري</p>
+      <button id="startMissionBtn" class="btn-primary w-full rounded-xl py-3.5 font-display text-lg mt-2">
+        ابدأ المهمة <i class="fa-solid fa-rocket ms-1"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MAIN APP ============ -->
+<div id="app" class="hidden relative z-10 max-w-6xl mx-auto px-3 sm:px-6 pb-32 pt-4">
+
+  <!-- TOP STATUS BAR -->
+  <header class="glass-panel glow-border rounded-2xl p-3 sm:p-4 mb-5 sticky top-3 z-30">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div id="topAvatar" class="text-3xl bg-black/40 rounded-xl w-12 h-12 flex items-center justify-center border border-cyan-500/40">🤖</div>
+        <div>
+          <p id="topTeamName" class="font-display font-bold text-sm sm:text-base text-glow-cyan leading-tight">فريق NOVA</p>
+          <p class="text-[11px] text-cyan-300/60">المهندس: <span id="topEngineerName">—</span> · رتبة: <span id="rankLabel" class="text-amber-300">مهندس مبتدئ</span></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4 sm:gap-6 text-xs">
+        <div class="text-center">
+          <p class="text-cyan-300/60">XP</p>
+          <p id="xpValue" class="font-display font-black text-amber-300 text-lg">0</p>
+        </div>
+        <div class="text-center">
+          <p class="text-cyan-300/60">القطاع الحالي</p>
+          <p id="activeSectorLabel" class="font-display font-black text-cyan-300 text-sm">01</p>
+        </div>
+        <button id="soundToggle" class="sound-toggle wiggle-hover" title="كتم/تشغيل الصوت">
+          <i class="fa-solid fa-volume-high text-cyan-300"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-3">
+      <div class="flex justify-between text-[11px] mb-1 text-cyan-300/70">
+        <span>⚙️ سلامة أنظمة NOVA</span>
+        <span id="healthPercent">0%</span>
+      </div>
+      <div class="health-bar-track h-3 rounded-full overflow-hidden">
+        <div id="healthBarFill" class="health-bar-fill h-full rounded-full" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="flex gap-2 mt-3">
+      <button data-tab="map" class="tab-btn active flex-1 text-xs sm:text-sm py-2 rounded-lg border border-transparent transition font-bold">
+        <i class="fa-solid fa-map"></i> خريطة القطاعات
+      </button>
+      <button data-tab="hangar" class="tab-btn flex-1 text-xs sm:text-sm py-2 rounded-lg border border-transparent transition font-bold">
+        <i class="fa-solid fa-robot"></i> ورشة تجميع NOVA
+      </button>
+    </div>
+  </header>
+
+  <!-- MAP TAB -->
+  <section id="mapTab">
+    <h2 class="font-display font-bold text-lg mb-3 text-glow-cyan"><i class="fa-solid fa-satellite-dish text-cyan-400"></i> خريطة قطاعات المنشأة</h2>
+    <div id="sectorGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+  </section>
+
+  <!-- HANGAR TAB -->
+  <section id="hangarTab" class="hidden">
+    <h2 class="font-display font-bold text-lg mb-3 text-glow-cyan"><i class="fa-solid fa-screwdriver-wrench text-amber-400"></i> ورشة تجميع NOVA</h2>
+    <div class="glass-panel glow-border-purple rounded-3xl p-6 relative overflow-hidden">
+      <div class="absolute inset-0 opacity-10 pointer-events-none" style="background:repeating-linear-gradient(45deg,var(--purple) 0 2px, transparent 2px 24px)"></div>
+      <div class="grid grid-cols-3 gap-4 sm:gap-6 max-w-md mx-auto relative">
+        <div class="col-span-3 flex justify-center">
+          <div id="slot-head" class="robot-slot w-24 h-24" data-tip="🧠 وحدة المعالجة: تسمح لـ NOVA بالتفكير المنطقي واتخاذ القرارات خطوة بخطوة.">
+            <span class="text-3xl opacity-30">🧠</span>
+          </div>
+        </div>
+        <div></div>
+        <div class="flex justify-center">
+          <div id="slot-torso" class="robot-slot w-28 h-32" data-tip="🦾 الهيكل الخارجي: يمنح NOVA القدرة على الحركة والتفاعل الجسدي مع محيطه.">
+            <span class="text-3xl opacity-30">🦾</span>
+          </div>
+        </div>
+        <div></div>
+        <div class="flex justify-center">
+          <div id="slot-power" class="robot-slot w-16 h-16" data-tip="⚡ نواة الطاقة: تزوّد جميع أنظمة NOVA بالطاقة اللازمة للعمل دون توقف.">
+            <span class="text-2xl opacity-30">⚡</span>
+          </div>
+        </div>
+        <div class="flex justify-center">
+          <div id="slot-memory" class="robot-slot w-16 h-16" data-tip="💾 ذاكرة البيانات: تخزّن كل ما يتعلمه NOVA لاستخدامه لاحقًا.">
+            <span class="text-2xl opacity-30">💾</span>
+          </div>
+        </div>
+        <div class="flex justify-center">
+          <div id="slot-vision" class="robot-slot w-16 h-16" data-tip="👁️ عدسات الرؤية: تمكّن NOVA من تمييز الأشكال والألوان والأجسام.">
+            <span class="text-2xl opacity-30">👁️</span>
+          </div>
+        </div>
+      </div>
+      <p class="text-center text-xs text-cyan-300/60 mt-6">مرّر مؤشرك فوق أي جزء مُركّب لمعرفة وظيفته 👆</p>
+    </div>
+
+    <!-- Final assembly area (revealed after sector 6 unlocked via password) -->
+    <div id="finalAssemblyArea" class="hidden mt-6 glass-panel glow-border-amber rounded-3xl p-5 sm:p-6">
+      <h3 class="font-display font-bold text-base mb-1 text-glow-amber"><i class="fa-solid fa-diagram-project"></i> التجميع النهائي: رتّب مراحل عمل NOVA</h3>
+      <p class="text-xs text-cyan-300/60 mb-4">اسحب كل بطاقة إلى الترتيب الصحيح لتشغيل نظام NOVA بالكامل</p>
+      <div id="dragChipsPool" class="flex flex-wrap gap-2 mb-4 min-h-[52px] p-2 rounded-xl border border-dashed border-cyan-500/30"></div>
+      <div id="dropSlots" class="grid grid-cols-1 sm:grid-cols-5 gap-2 mb-5"></div>
+      <button id="rebootBtn" disabled class="btn-primary w-full rounded-xl py-3.5 font-display text-lg">
+        <i class="fa-solid fa-power-off"></i> تشغيل NOVA / Reboot System
+      </button>
+    </div>
+
+    <!-- Final reveal links -->
+    <div id="finalLinksArea" class="hidden mt-6 glass-panel glow-border-green rounded-3xl p-6 text-center">
+      <div class="text-5xl mb-2">🎉</div>
+      <p class="font-display font-black text-xl text-green-300 mb-1">تم استعادة جميع الأنظمة بنجاح!</p>
+      <p class="text-sm text-cyan-200/80 mb-5">شكراً لكم يا مهندسي المستقبل. الآن، حان الوقت لتجربة نماذج الذكاء الاصطناعي الحقيقية التي تعلمتم كيفية عملها اليوم!</p>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <a href="https://google-ai-edge.github.io/mediapipe-samples-web/#/vision/face_landmarker" target="_blank" rel="noopener"
+          class="btn-primary rounded-xl py-3 px-5 font-display text-sm flex items-center justify-center gap-2">
+          🎯 نموذج التعرف على معالم الوجه
+        </a>
+        <a href="https://google-ai-edge.github.io/mediapipe-samples-web/#/vision/object_detector" target="_blank" rel="noopener"
+          class="btn-primary rounded-xl py-3 px-5 font-display text-sm flex items-center justify-center gap-2">
+          📦 نموذج الكشف عن الأجسام والأشكال
+        </a>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ============ NOVA FLOATING AVATAR + SPEECH ============ -->
+<div id="novaWidget" class="hidden fixed bottom-4 left-4 z-40 flex items-end gap-3 max-w-[92vw]">
+  <div class="nova-avatar shrink-0">
+    <div class="flex gap-2">
+      <div class="nova-eye"></div>
+      <div class="nova-eye" style="animation-delay:.3s"></div>
+    </div>
+  </div>
+  <div class="glass-panel glow-border rounded-2xl rounded-bl-sm px-4 py-3 max-w-xs sm:max-w-sm relative">
+    <p class="text-[10px] text-cyan-400 font-bold mb-1">NOVA</p>
+    <p id="novaText" class="text-sm leading-relaxed"></p>
+  </div>
+</div>
+
+<!-- ============ NOVA WELCOME POPUP ============ -->
+<div id="novaWelcomeModal" class="fixed inset-0 z-50 hidden items-center justify-center modal-overlay p-4">
+  <div class="glass-panel glow-border rounded-3xl w-full max-w-md p-7 text-center relative overflow-hidden scanline bounce-in">
+    <span class="sparkle text-2xl" style="top:10px; right:20px;">✨</span>
+    <span class="sparkle text-xl" style="bottom:20px; left:16px; animation-delay:.6s;">⭐</span>
+    <span class="sparkle text-xl" style="top:40px; left:24px; animation-delay:1.1s;">💫</span>
+    <div class="nova-avatar-xl mx-auto mb-4">
+      <div class="flex gap-3">
+        <div class="nova-eye-xl"></div>
+        <div class="nova-eye-xl" style="animation-delay:.3s"></div>
+      </div>
+    </div>
+    <h2 class="font-display font-black text-2xl rainbow-text mb-3">مرحبًا أيها المهندس! 👋</h2>
+    <p id="novaWelcomeText" class="text-sm leading-relaxed text-cyan-50/90 min-h-[90px]"></p>
+    <button id="novaWelcomeBtn" class="btn-primary big-btn w-full font-display mt-5">
+      لنبدأ المغامرة! 🚀
+    </button>
+  </div>
+</div>
+
+<!-- ============ MISSION MODAL ============ -->
+<div id="missionModal" class="fixed inset-0 z-50 hidden items-center justify-center modal-overlay p-4">
+  <div class="glass-panel glow-border rounded-3xl w-full max-w-lg p-6 relative overflow-hidden scanline max-h-[92vh] overflow-y-auto bounce-in">
+    <button id="closeMissionModal" class="absolute top-4 left-4 text-cyan-300/60 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
+
+    <div class="flex items-start gap-3 mb-4">
+      <div class="nova-avatar shrink-0">
+        <div class="flex gap-2">
+          <div class="nova-eye"></div>
+          <div class="nova-eye" style="animation-delay:.3s"></div>
+        </div>
+      </div>
+      <div class="glass-panel glow-border rounded-2xl rounded-tr-sm px-3 py-2 flex-1">
+        <p class="text-[10px] text-cyan-400 font-bold mb-0.5">NOVA يقول:</p>
+        <p id="novaModalText" class="text-xs leading-relaxed"></p>
+      </div>
+    </div>
+
+    <div class="text-center mb-4">
+      <p id="missionSectorTag" class="text-xs text-cyan-400 font-bold mb-1">القطاع 01</p>
+      <h3 id="missionTitle" class="font-display font-black text-xl text-glow-cyan"></h3>
+    </div>
+
+    <div class="bg-black/30 border border-cyan-500/20 rounded-xl p-4 mb-3">
+      <p class="text-xs text-amber-300 font-bold mb-1"><i class="fa-solid fa-flask"></i> المَهمّة الواقعية</p>
+      <p id="missionBrief" class="text-sm leading-relaxed text-cyan-50/90"></p>
+    </div>
+
+    <div id="missionRoles" class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4"></div>
+
+    <div id="passwordStage">
+      <p class="text-xs text-cyan-300 font-bold mb-2"><i class="fa-solid fa-key"></i> أدخل رمز الفك بعد إتمام المهمة الواقعية</p>
+      <input id="passwordInput" type="text" placeholder="ادخل الرمز هنا..." autocomplete="off" dir="ltr" inputmode="text" autocapitalize="characters" spellcheck="false"
+        class="w-full text-center tracking-[.3em] font-display font-black bg-black/50 border-2 border-cyan-500/30 rounded-xl px-4 py-3 outline-none focus:border-cyan-400 text-cyan-200 mb-3">
+      <p id="passwordMsg" class="text-center text-sm font-bold mb-3 h-5"></p>
+      <button id="checkPasswordBtn" class="btn-primary w-full rounded-xl py-3 font-display">
+        <i class="fa-solid fa-unlock"></i> فك التشفير
+      </button>
+    </div>
+
+    <div id="rewardStage" class="hidden text-center">
+      <div id="rewardEmoji" class="text-6xl mb-3"></div>
+      <p class="font-display font-black text-lg text-green-300 mb-1">تم استرجاع القطعة!</p>
+      <p id="rewardPartName" class="text-sm text-cyan-200/80 mb-4"></p>
+      <button id="continueBtn" class="btn-primary w-full rounded-xl py-3 font-display">متابعة <i class="fa-solid fa-arrow-left"></i></button>
+    </div>
+  </div>
+</div>
+
+<script>
+try{ lucide.createIcons(); }catch(e){ console.warn('lucide unavailable', e); }
+
+// Safe wrapper: never let a blocked/slow CDN library crash core game logic
+function safeConfetti(opts){
+  try{
+    if(typeof confetti === 'function') confetti(opts);
+  }catch(e){ console.warn('confetti unavailable', e); }
+}
+
+// ================= DATA =================
+const SECTORS = [
+  { id:1, key:'head', name:'القطاع 01 — الخوارزمية', mission:'متاهة الأوامر الذكية', brief:'فريقكم أمام متاهة حقيقية! عضو واحد فقط يغلق عينيه ويتحوّل إلى "روبوت بشري" 🤖، وبقية الفريق يقفون خارج المتاهة ويعطونه أوامر صوتية دقيقة جدًا خطوة بخطوة (مثل: تقدّم خطوتين، انعطف يمينًا) لتوصيله إلى نهاية المتاهة دون لمسه إطلاقًا. هذه بالضبط طريقة عمل الخوارزمية: تعليمات مرتبة وواضحة يفهمها الحاسوب!', password:'MAZE100', part:'🧠 وحدة المعالجة المركزية', partEmoji:'🧠', slot:'slot-head', color:'cyan',
+    roles:[
+      { icon:'🙈', label:'الروبوت البشري', desc:'عضو واحد فقط، يغلق عينيه ويتحرك حسب الأوامر فقط.' },
+      { icon:'🗣️', label:'فريق التوجيه', desc:'باقي أعضاء الفريق، يعطون أوامر صوتية دقيقة من خارج المتاهة.' },
+    ] },
+  { id:2, key:'torso', name:'القطاع 02 — التفكيك', mission:'البناء الأعمى', brief:'قم بتفكيك وبناء هرم الأكواب مع زميلك دون رؤية النموذج.', password:'CUP312', part:'🦾 الهيكل والجوارح', partEmoji:'🦾', slot:'slot-torso', color:'purple' },
+  { id:3, key:'power', name:'القطاع 03 — تصحيح الأخطاء', mission:'الدائرة المتضررة', brief:'تتبع أسلاك الدائرة الكهربائية وأصلح الأخطاء الثلاثة لتضيء لمبة LED.', password:'125', part:'⚡ بطارية الطاقة والأسلاك', partEmoji:'⚡', slot:'slot-power', color:'amber' },
+  { id:4, key:'memory', name:'القطاع 04 — بنك البيانات', mission:'صيد البيانات', brief:'اجمع 10 بطاقات مبعثرة ورتّب السجل الزمني لاكتشاف السر.', password:'NEBULA', part:'💾 وحدة التخزين والذاكرة', partEmoji:'💾', slot:'slot-memory', color:'green' },
+  { id:5, key:'vision', name:'القطاع 05 — مختبر الرؤية', mission:'اختبار الذاكرة والرؤية', brief:'اختبر ذاكرتك البشرية خلال 5 ثوانٍ ثم قارنها برؤية الحواسيب.', password:'PIXELS', part:'👁️ مصفوفة الرؤية والعدسات', partEmoji:'👁️', slot:'slot-vision', color:'cyan' },
+  { id:6, key:'final', name:'القطاع 06 — مركز التجميع', mission:'إعادة التشغيل والتحيز', brief:'اختبر نموذج الذكاء الاصطناعي ضد كائنات التمويه ورتّب أجزاء NOVA.', password:'BIAS', part:'🚀 التشغيل الكامل', partEmoji:'🚀', slot:null, color:'purple' },
+];
+
+const ASSEMBLY_STEPS = [
+  { id:'decomp', label:'١. التفكيك' },
+  { id:'algo', label:'٢. الخوارزمية' },
+  { id:'debug', label:'٣. تصحيح الأخطاء' },
+  { id:'clean', label:'٤. تنظيف البيانات' },
+  { id:'vision', label:'٥. معالجة الرؤية' },
+];
+
+const NOVA_LINES = {
+  welcome: (name) => `أهلاً بك أيها المهندس ${name}! أنا NOVA. أنظمتي معطلة بالكامل بعد الانهيار. أحتاج مساعدتك لاستعادة أجزائي الخمسة. اضغط على أي قطاع في الخريطة للبدء!`,
+  sectorOpen: (m) => `رائع! هذه مهمة "${m}". أكمل المهمة الواقعية مع مدربك، ثم أدخل الرمز السري الذي سيعطيك إياه هنا.`,
+  wrong: `رمز خاطئ! تحقّق من المدرب وحاول مرة أخرى 🚨`,
+  correct: (part) => `ممتاز! لقد استعدت ${part}! أشعر بتحسّن كبير. توجّه إلى ورشة التجميع لرؤية القطعة الجديدة، أو انتقل للقطاع التالي.`,
+  allDone: `لقد استعدتم كل قطعة من قطعي! توجّهوا الآن إلى ورشة التجميع لإكمال المهمة النهائية وإعادة تشغيلي بالكامل!`,
+  finalReady: `أخيرًا! رتّبوا مراحل عملي بالترتيب الصحيح ثم اضغطوا زر التشغيل لإعادتي للحياة!`,
+};
+
+// ================= STATE =================
+let state = {
+  engineerName:'', teamName:'', avatar:'🤖',
+  xp:0, unlocked:[], // array of sector ids completed
+  finalAssembled:false,
+};
+
+const STORAGE_KEY = 'novaRescueState_v1';
+
+function saveState(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){ state = Object.assign(state, JSON.parse(raw)); return true; }
+  }catch(e){}
+  return false;
+}
+
+// ================= SOUND EFFECTS =================
+let soundOn = true;
+let audioCtx = null;
+function getCtx(){
+  if(!audioCtx){ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+  return audioCtx;
+}
+function playTone(freq, dur, type='sine', delay=0, gain=.12){
+  if(!soundOn) return;
+  try{
+    const ctx = getCtx();
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type; osc.frequency.value = freq;
+    g.gain.value = gain;
+    osc.connect(g); g.connect(ctx.destination);
+    const t0 = ctx.currentTime + delay;
+    osc.start(t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    osc.stop(t0 + dur + 0.02);
+  }catch(e){}
+}
+function sfxClick(){ playTone(880, .06, 'triangle'); }
+function sfxCorrect(){ playTone(660,.12,'sine',0); playTone(880,.14,'sine',.1); playTone(1320,.2,'sine',.2); }
+function sfxWrong(){ playTone(180,.18,'sawtooth',0,.16); playTone(120,.22,'sawtooth',.15,.16); }
+function sfxFanfare(){ [523,659,784,1046].forEach((f,i)=>playTone(f,.28,'triangle',i*.14,.13)); }
+function sfxPop(){ playTone(1200,.08,'square',0,.08); }
+
+document.getElementById('soundToggle').addEventListener('click', ()=>{
+  soundOn = !soundOn;
+  document.getElementById('soundToggle').innerHTML = soundOn
+    ? '<i class="fa-solid fa-volume-high text-cyan-300"></i>'
+    : '<i class="fa-solid fa-volume-xmark text-red-400"></i>';
+  if(soundOn) sfxPop();
+});
+
+// ================= NOVA SPEECH =================
+let typeTimer = null;
+function typeInto(el, text, speed=22, onDone){
+  clearInterval(el._typeTimer);
+  el.textContent = '';
+  el.classList.add('caret');
+  let i = 0;
+  el._typeTimer = setInterval(()=>{
+    el.textContent += text[i];
+    i++;
+    if(i >= text.length){ clearInterval(el._typeTimer); el.classList.remove('caret'); if(onDone) onDone(); }
+  }, speed);
+}
+function novaSay(text){
+  const el = document.getElementById('novaText');
+  document.getElementById('novaWidget').classList.remove('hidden');
+  typeInto(el, text);
+}
+function novaSayModal(text){
+  const el = document.getElementById('novaModalText');
+  if(el) typeInto(el, text, 18);
+}
+function novaWelcomePopup(text, onStart){
+  const el = document.getElementById('novaWelcomeText');
+  document.getElementById('novaWelcomeModal').classList.remove('hidden');
+  document.getElementById('novaWelcomeModal').classList.add('flex');
+  typeInto(el, text, 20);
+  sfxPop();
+  const btn = document.getElementById('novaWelcomeBtn');
+  btn.onclick = ()=>{
+    sfxClick();
+    document.getElementById('novaWelcomeModal').classList.add('hidden');
+    document.getElementById('novaWelcomeModal').classList.remove('flex');
+    if(onStart) onStart();
+  };
+}
+
+// ================= REGISTRATION =================
+let chosenAvatar = null;
+document.querySelectorAll('.avatar-choice').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.avatar-choice').forEach(b=>b.classList.remove('selected'));
+    btn.classList.add('selected');
+    chosenAvatar = btn.dataset.avatar;
+  });
+});
+
+document.getElementById('startMissionBtn').addEventListener('click', ()=>{
+  const name = document.getElementById('engineerName').value.trim();
+  const team = document.getElementById('teamName').value.trim();
+  if(!name || !team || !chosenAvatar){
+    document.getElementById('regError').classList.remove('hidden');
+    return;
+  }
+  state.engineerName = name;
+  state.teamName = team;
+  state.avatar = chosenAvatar;
+  saveState();
+  document.getElementById('registerModal').classList.add('hidden');
+  bootApp();
+  novaWelcomePopup(NOVA_LINES.welcome(name), ()=> novaSay(NOVA_LINES.welcome(name)));
+});
+
+// ================= RENDER =================
+function xpFor(count){ return count * 150; }
+
+function renderHeader(){
+  document.getElementById('topAvatar').textContent = state.avatar;
+  document.getElementById('topTeamName').textContent = state.teamName || 'فريق NOVA';
+  document.getElementById('topEngineerName').textContent = state.engineerName || '—';
+  document.getElementById('xpValue').textContent = state.xp;
+
+  const count = state.unlocked.length;
+  const ranks = ['مهندس مبتدئ','مهندس واعد','مهندس متمرّس','خبير أنظمة','عبقري NOVA','أسطورة الفريق'];
+  document.getElementById('rankLabel').textContent = ranks[Math.min(count, ranks.length-1)];
+
+  const health = Math.round((count/6)*100);
+  document.getElementById('healthBarFill').style.width = health + '%';
+  document.getElementById('healthPercent').textContent = health + '%';
+
+  const activeSector = SECTORS.find(s=>!state.unlocked.includes(s.id));
+  document.getElementById('activeSectorLabel').textContent = activeSector ? String(activeSector.id).padStart(2,'0') : '06';
+}
+
+function renderSectorGrid(){
+  const grid = document.getElementById('sectorGrid');
+  grid.innerHTML = '';
+  SECTORS.forEach((s, idx)=>{
+    const prevDone = idx === 0 || state.unlocked.includes(SECTORS[idx-1].id);
+    const isDone = state.unlocked.includes(s.id);
+    const isLocked = !prevDone && !isDone;
+
+    const card = document.createElement('div');
+    card.className = `sector-card glass-panel rounded-2xl p-5 min-h-[150px] flex flex-col justify-between ${isLocked?'locked':''} ${isDone?'done':''} glow-border-${s.color}`;
+    card.innerHTML = `
+      <div>
+        <p class="text-[11px] text-cyan-300/60 font-bold mb-1">قطاع ${String(s.id).padStart(2,'0')}</p>
+        <h3 class="font-display font-bold text-base">${s.name}</h3>
+        <p class="text-xs text-cyan-200/60 mt-1">${s.mission}</p>
+      </div>
+      <div class="flex items-center justify-between mt-3">
+        <span class="text-2xl wiggle-hover inline-block">${s.partEmoji}</span>
+        <span class="text-[11px] font-bold ${isDone?'text-green-300':'text-cyan-300/70'}">${isDone?'مكتمل ✅':(isLocked?'مغلق 🔒':'متاح الآن')}</span>
+      </div>
+      ${isLocked ? `<div class="padlock-overlay rounded-2xl"><i class="fa-solid fa-lock text-3xl text-cyan-300/70"></i></div>` : ''}
+    `;
+    if(!isLocked){
+      card.addEventListener('click', ()=>openMission(s, isDone));
+    }
+    grid.appendChild(card);
+  });
+}
+
+function renderHangar(){
+  SECTORS.forEach(s=>{
+    if(!s.slot) return;
+    const slotEl = document.getElementById(s.slot);
+    const done = state.unlocked.includes(s.id);
+    if(done){
+      slotEl.classList.add('filled');
+      slotEl.innerHTML = `<span class="text-3xl sm:text-4xl">${s.partEmoji}</span>`;
+    }
+  });
+
+  const allFivePartsDone = SECTORS.filter(s=>s.slot).every(s=>state.unlocked.includes(s.id));
+  const sector6Done = state.unlocked.includes(6);
+
+  if(allFivePartsDone){
+    document.getElementById('finalAssemblyArea').classList.remove('hidden');
+    if(!dropSlotsBuilt) buildDragDrop();
+  }
+  if(sector6Done || state.finalAssembled){
+    document.getElementById('finalLinksArea').classList.remove('hidden');
+  }
+}
+
+function fullRender(){
+  renderHeader();
+  renderSectorGrid();
+  renderHangar();
+}
+
+// ================= TABS =================
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    sfxClick();
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    document.getElementById('mapTab').classList.toggle('hidden', tab!=='map');
+    document.getElementById('hangarTab').classList.toggle('hidden', tab!=='hangar');
+  });
+});
+
+// hover tips for robot slots
+document.querySelectorAll('.robot-slot').forEach(slot=>{
+  slot.addEventListener('mouseenter', ()=>{
+    if(!slot.classList.contains('filled')) return;
+    novaSay(slot.dataset.tip);
+  });
+});
+
+// ================= MISSION MODAL =================
+let currentSector = null;
+
+function openMission(sector, alreadyDone){
+  sfxClick();
+  currentSector = sector;
+  document.getElementById('missionSectorTag').textContent = sector.name;
+  document.getElementById('missionTitle').textContent = sector.mission;
+  document.getElementById('missionBrief').textContent = sector.brief;
+  document.getElementById('passwordInput').value = '';
+  document.getElementById('passwordMsg').textContent = '';
+  document.getElementById('passwordStage').classList.remove('hidden');
+  document.getElementById('rewardStage').classList.add('hidden');
+  document.getElementById('missionModal').classList.remove('hidden');
+  document.getElementById('missionModal').classList.add('flex');
+  novaSay(NOVA_LINES.sectorOpen(sector.mission));
+  novaSayModal(NOVA_LINES.sectorOpen(sector.mission));
+
+  const rolesEl = document.getElementById('missionRoles');
+  rolesEl.innerHTML = '';
+  if(sector.roles && sector.roles.length){
+    sector.roles.forEach(r=>{
+      const chip = document.createElement('div');
+      chip.className = 'role-chip glass-panel';
+      chip.innerHTML = `<span class="text-2xl">${r.icon}</span><div><p class="text-xs font-bold text-amber-300">${r.label}</p><p class="text-[11px] text-cyan-100/70">${r.desc}</p></div>`;
+      rolesEl.appendChild(chip);
+    });
+  }
+
+  if(alreadyDone){
+    document.getElementById('passwordStage').classList.add('hidden');
+    document.getElementById('rewardStage').classList.remove('hidden');
+    document.getElementById('rewardEmoji').textContent = sector.partEmoji;
+    document.getElementById('rewardPartName').textContent = `تم استرجاع: ${sector.part} — هذه المهمة مكتملة بالفعل.`;
+  }
+}
+
+document.getElementById('closeMissionModal').addEventListener('click', closeMissionModal);
+function closeMissionModal(){
+  document.getElementById('missionModal').classList.add('hidden');
+  document.getElementById('missionModal').classList.remove('flex');
+}
+
+document.getElementById('checkPasswordBtn').addEventListener('click', checkPassword);
+document.getElementById('passwordInput').addEventListener('keydown', (e)=>{
+  if(e.key === 'Enter') checkPassword();
+});
+
+function checkPassword(){
+  const clean = (s) => s
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '') // strip bidi/zero-width control chars
+    .replace(/\s+/g, '') // strip any whitespace
+    .toUpperCase();
+  const val = clean(document.getElementById('passwordInput').value);
+  const correct = clean(currentSector.password);
+  const msgEl = document.getElementById('passwordMsg');
+  const panel = document.getElementById('missionModal').querySelector('.glass-panel');
+
+  if(val === correct){
+    sfxCorrect();
+    msgEl.textContent = 'رمز صحيح! جارِ فتح القطعة...';
+    msgEl.className = 'text-center text-sm font-bold mb-3 h-5 text-green-300';
+    panel.classList.add('flash-green');
+
+    if(!state.unlocked.includes(currentSector.id)){
+      state.unlocked.push(currentSector.id);
+      state.xp = xpFor(state.unlocked.length);
+      saveState();
+    }
+
+    setTimeout(()=>{
+      panel.classList.remove('flash-green');
+      document.getElementById('passwordStage').classList.add('hidden');
+      document.getElementById('rewardStage').classList.remove('hidden');
+      document.getElementById('rewardEmoji').textContent = currentSector.partEmoji;
+      document.getElementById('rewardPartName').textContent = `تم استرجاع: ${currentSector.part}`;
+
+      // Update the sector map / hangar FIRST so progress always shows,
+      // even if the confetti/effects library below fails to load.
+      fullRender();
+
+      safeConfetti({ particleCount: 90, spread: 70, colors:['#00F0FF','#FFB800','#19FFB0'], origin:{y:0.6} });
+
+      if(currentSector.id === 6){
+        novaSay(NOVA_LINES.finalReady);
+      } else if(state.unlocked.length >= 5 && !state.unlocked.includes(6)){
+        novaSay(NOVA_LINES.allDone);
+      } else {
+        novaSay(NOVA_LINES.correct(currentSector.part));
+      }
+    }, 700);
+
+  } else {
+    sfxWrong();
+    msgEl.textContent = 'رمز خاطئ! تحقق من المدرب 🚨';
+    msgEl.className = 'text-center text-sm font-bold mb-3 h-5 text-red-400';
+    panel.classList.add('glitch','shake');
+    setTimeout(()=>panel.classList.remove('glitch','shake'), 600);
+    novaSay(NOVA_LINES.wrong);
+  }
+}
+
+document.getElementById('continueBtn').addEventListener('click', closeMissionModal);
+
+// ================= FINAL DRAG & DROP ASSEMBLY =================
+let dropSlotsBuilt = false;
+function buildDragDrop(){
+  dropSlotsBuilt = true;
+  const pool = document.getElementById('dragChipsPool');
+  const slotsWrap = document.getElementById('dropSlots');
+  pool.innerHTML = '';
+  slotsWrap.innerHTML = '';
+
+  const shuffled = [...ASSEMBLY_STEPS].sort(()=>Math.random()-0.5);
+
+  shuffled.forEach(step=>{
+    const chip = document.createElement('div');
+    chip.className = 'drag-chip glow-border rounded-lg px-3 py-2 bg-black/40 text-xs font-bold border border-cyan-500/40';
+    chip.textContent = step.label;
+    chip.draggable = true;
+    chip.dataset.id = step.id;
+    chip.addEventListener('dragstart', (e)=>{
+      e.dataTransfer.setData('text/plain', step.id);
+    });
+    pool.appendChild(chip);
+  });
+
+  ASSEMBLY_STEPS.forEach((step, i)=>{
+    const zone = document.createElement('div');
+    zone.className = 'drop-zone h-14 rounded-xl border-2 border-dashed border-cyan-500/30 flex items-center justify-center text-[11px] text-cyan-300/50 font-bold';
+    zone.textContent = `مرحلة ${i+1}`;
+    zone.dataset.order = i+1;
+    zone.dataset.correctId = step.id;
+
+    zone.addEventListener('dragover', (e)=>{ e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', ()=> zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', (e)=>{
+      e.preventDefault();
+      zone.classList.remove('drag-over');
+      const id = e.dataTransfer.getData('text/plain');
+      const chip = pool.querySelector(`[data-id="${id}"]`);
+      if(!chip) return;
+      if(zone.children.length > 0) return; // already filled
+      zone.appendChild(chip);
+      chip.draggable = false;
+      zone.classList.remove('text-cyan-300/50');
+      checkAssemblyComplete();
+    });
+
+    slotsWrap.appendChild(zone);
+  });
+}
+
+function checkAssemblyComplete(){
+  const zones = document.querySelectorAll('.drop-zone');
+  const allFilled = [...zones].every(z=>z.children.length>0);
+  document.getElementById('rebootBtn').disabled = !allFilled;
+}
+
+document.getElementById('rebootBtn').addEventListener('click', ()=>{
+  const zones = [...document.querySelectorAll('.drop-zone')];
+  const correct = zones.every(z => z.children[0]?.dataset.id === z.dataset.correctId);
+
+  if(!correct){
+    novaSay('الترتيب غير صحيح تمامًا، لكن لا بأس! فكّروا في تسلسل عمل الذكاء الاصطناعي وأعيدوا المحاولة 💡');
+    zones.forEach(z=>{ z.classList.add('shake'); setTimeout(()=>z.classList.remove('shake'),500); });
+    return;
+  }
+
+  // Critical state + UI updates happen first, so the final activation
+  // always completes even if the confetti library failed to load.
+  state.finalAssembled = true;
+  saveState();
+  document.getElementById('healthBarFill').style.width = '100%';
+  document.getElementById('healthPercent').textContent = '100%';
+  document.getElementById('finalLinksArea').classList.remove('hidden');
+  novaSay(NOVA_LINES.finalReady + ' ✅ تم استعادة جميع الأنظمة بنجاح! شكراً لكم يا مهندسي المستقبل. الآن، حان الوقت لتجربة نماذج الذكاء الاصطناعي الحقيقية!');
+  document.getElementById('rebootBtn').disabled = true;
+  document.getElementById('rebootBtn').innerHTML = '<i class="fa-solid fa-check"></i> تم التشغيل بنجاح';
+
+  // Big activation sequence (decorative only — never blocks the above)
+  sfxFanfare();
+  safeConfetti({ particleCount: 220, spread: 100, colors:['#00F0FF','#FFB800','#7000FF','#19FFB0'], origin:{y:0.5} });
+  setTimeout(()=> safeConfetti({ particleCount: 150, angle:60, spread:80, origin:{x:0} }), 300);
+  setTimeout(()=> safeConfetti({ particleCount: 150, angle:120, spread:80, origin:{x:1} }), 500);
+});
+
+// ================= BOOT =================
+function bootApp(){
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('novaWidget').classList.remove('hidden');
+  fullRender();
+}
+
+window.addEventListener('DOMContentLoaded', ()=>{
+  const hasState = loadState();
+  if(hasState && state.engineerName && state.teamName){
+    document.getElementById('registerModal').classList.add('hidden');
+    bootApp();
+    const welcomeBack = `مرحبًا بعودتك أيها المهندس ${state.engineerName}! لنكمل مهمة إنقاذ NOVA من حيث توقفنا.`;
+    novaWelcomePopup(welcomeBack, ()=> novaSay(welcomeBack));
+  }
+});
+</script>
+</body>
+</html>
